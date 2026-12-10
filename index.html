@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>橘黄语音节拍器 · 可编辑BPM</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, 'Segoe UI', Roboto, sans-serif; }
+    body {
+      min-height: 100vh; margin: 0;
+      background: linear-gradient(145deg, #2b1a0e 0%, #3d2412 60%, #4e2e16 100%);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .metronome-card {
+      background: rgba(34, 22, 12, 0.9);
+      backdrop-filter: blur(12px);
+      border-radius: 56px; padding: 32px 28px;
+      box-shadow: 0 25px 40px rgba(0,0,0,0.8), inset 0 1px 2px rgba(255,180,80,0.15);
+      border: 1px solid rgba(255, 180, 80, 0.15);
+      width: 100%; max-width: 520px;
+    }
+    h1 {
+      text-align: center; font-weight: 400; font-size: 1.8rem;
+      letter-spacing: 2px; margin: 0 0 12px 0; color: #ffe8cc;
+      text-shadow: 0 0 12px #ffa94d, 0 2px 5px rgba(0,0,0,0.6);
+      display: flex; align-items: center; justify-content: center; gap: 12px;
+    }
+    h1 span { font-size: 2.2rem; }
+
+    /* BPM 显示 + 可编辑输入 */
+    .bpm-display {
+      background: #1f1308;
+      border-radius: 80px; padding: 12px 20px;
+      text-align: center; margin: 10px 0 16px 0;
+      border: 1px solid #6b451f;
+      box-shadow: inset 0 8px 12px rgba(0,0,0,0.7), 0 2px 0 #3f2a14;
+      position: relative;
+    }
+    .bpm-input {
+      width: 100%;
+      font-size: 5rem; font-weight: 700; line-height: 1;
+      background: transparent;
+      border: none;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 4px;
+      outline: none;
+      background: linear-gradient(180deg, #ffd79a 0%, #ffb347 50%, #ff8c1a 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 0 25px #ff9f3d;
+      padding: 0;
+    }
+    .bpm-input::-webkit-outer-spin-button,
+    .bpm-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .bpm-input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+    .bpm-label {
+      font-size: 0.85rem; text-transform: uppercase; letter-spacing: 3px;
+      color: #c9a77a; margin-top: -4px;
+    }
+
+    .beat-indicator { display: flex; justify-content: center; gap: 16px; margin: 20px 0 16px 0; }
+    .beat-dot {
+      width: 44px; height: 44px; border-radius: 50%;
+      background: #2b1d10; border: 2px solid #5e442a;
+      transition: all 0.06s ease;
+      box-shadow: inset 0 4px 6px rgba(0,0,0,0.6);
+    }
+    .beat-dot.active {
+      background: radial-gradient(circle at 35% 35%, #ffd27a, #ff9e2c);
+      border-color: #ffd89e;
+      box-shadow: 0 0 28px #ff9e2c, inset 0 0 12px #fff0d0;
+      transform: scale(1.12);
+    }
+    .beat-dot.accent.active {
+      background: radial-gradient(circle at 35% 35%, #ffe28a, #ff6b1a);
+      border-color: #ffc285;
+      box-shadow: 0 0 32px #ff6b1a, inset 0 0 14px #fff0d0;
+    }
+
+    .controls { display: flex; flex-direction: column; gap: 22px; margin-top: 24px; }
+    .slider-group { display: flex; flex-direction: column; gap: 8px; }
+    .slider-header {
+      display: flex; justify-content: space-between; color: #e8c9a0;
+      font-size: 0.95rem; letter-spacing: 0.5px; font-weight: 500;
+    }
+    .slider-header span:first-child { display: flex; align-items: center; gap: 6px; }
+
+    input[type=range] {
+      width: 100%; height: 8px; -webkit-appearance: none;
+      background: linear-gradient(90deg, #8a5a2b, #ffb347, #ff8c1a);
+      border-radius: 10px; outline: none;
+      box-shadow: inset 0 1px 5px rgba(0,0,0,0.6);
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 26px; height: 26px;
+      background: radial-gradient(circle at 35% 35%, #fff3e0, #ffb347);
+      border-radius: 50%; cursor: pointer;
+      border: 2px solid #7a4d1f;
+      box-shadow: 0 2px 12px #00000099, 0 0 0 2px #ffce8a inset;
+    }
+
+    .time-signature {
+      display: flex; justify-content: space-between; align-items: center;
+      background: #2b1c0e; border-radius: 50px; padding: 8px 18px;
+      border: 1px solid #5c3f22;
+    }
+    .time-signature label { color: #e8c9a0; font-size: 0.95rem; }
+    .beat-buttons { display: flex; gap: 8px; }
+    .beat-btn {
+      background: #3d2a16; border: none; color: #f0d5b0;
+      width: 48px; height: 48px; border-radius: 30px;
+      font-size: 1.2rem; font-weight: 600; cursor: pointer;
+      box-shadow: 0 5px 0 #1f1307, 0 6px 12px black;
+      transition: all 0.08s; border: 1px solid #6b4a2a;
+    }
+    .beat-btn.active {
+      background: linear-gradient(145deg, #ff9e2c, #e07a12);
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #1f1307, 0 6px 12px black;
+      color: #2b1604; border-color: #ffce8a;
+    }
+
+    .play-area { display: flex; gap: 14px; margin-top: 10px; }
+    .play-btn {
+      flex: 2;
+      background: linear-gradient(145deg, #ffa733, #e07a12);
+      border: none; padding: 20px 0;
+      border-radius: 60px; font-size: 1.6rem; font-weight: 700;
+      color: #2b1604; letter-spacing: 2px; cursor: pointer;
+      box-shadow: 0 8px 0 #7a4a12, 0 10px 25px black;
+      transition: all 0.08s;
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      border: 1px solid #ffd89e;
+      text-shadow: 0 1px 2px rgba(255,255,220,0.5);
+    }
+    .play-btn:active { transform: translateY(6px); box-shadow: 0 2px 0 #7a4a12, 0 8px 20px black; }
+    .play-btn.playing {
+      background: linear-gradient(145deg, #e0471a, #a82e0a);
+      color: #ffe8d0;
+      box-shadow: 0 8px 0 #5a1c08, 0 10px 25px black;
+      border-color: #ff9e6b;
+    }
+
+    .reset-btn {
+      flex: 1;
+      background: linear-gradient(145deg, #4a301a, #2f1e0e);
+      border: none; border-radius: 60px;
+      font-size: 1.8rem; color: #f0d5b0; cursor: pointer;
+      box-shadow: 0 8px 0 #140d06, 0 10px 25px black;
+      transition: all 0.08s;
+      display: flex; align-items: center; justify-content: center;
+      border: 1px solid #6b4a2a;
+    }
+
+    .voice-toggle {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #2b1c0e; border-radius: 50px; padding: 10px 18px;
+      border: 1px solid #5c3f22; color: #e8c9a0; font-size: 0.95rem;
+    }
+    .switch {
+      position: relative; display: inline-block; width: 52px; height: 28px;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+      background-color: #4a3218; transition: .2s; border-radius: 34px;
+      border: 1px solid #7a5530;
+    }
+    .slider:before {
+      position: absolute; content: ""; height: 20px; width: 20px;
+      left: 4px; bottom: 3px; background-color: #d9b888;
+      transition: .2s; border-radius: 50%;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+    }
+    input:checked + .slider {
+      background: linear-gradient(145deg, #ff9e2c, #d96e0a);
+      border-color: #ffce8a;
+    }
+    input:checked + .slider:before {
+      transform: translateX(24px);
+      background: #fff3e0;
+    }
+
+    .footer-note {
+      margin-top: 16px; font-size: 0.75rem; color: #a88558; text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="metronome-card">
+    <h1><span>🎼</span> 语音节拍器</h1>
+
+    <!-- BPM 可编辑输入 -->
+    <div class="bpm-display">
+      <input type="number" id="bpmInput" class="bpm-input" value="120" min="30" max="240" step="1">
+      <div class="bpm-label">BPM</div>
+    </div>
+
+    <div class="beat-indicator" id="beatIndicator"></div>
+
+    <div class="slider-group">
+      <div class="slider-header">
+        <span>⚡ 速度</span>
+        <span id="bpmSliderValue">120</span>
+      </div>
+      <input type="range" id="bpmSlider" min="30" max="240" value="120" step="1">
+    </div>
+
+    <div class="time-signature">
+      <label>拍号</label>
+      <div class="beat-buttons" id="beatButtons">
+        <button class="beat-btn" data-beats="2">2/4</button>
+        <button class="beat-btn active" data-beats="3">3/4</button>
+        <button class="beat-btn" data-beats="4">4/4</button>
+        <button class="beat-btn" data-beats="6">6/8</button>
+      </div>
+    </div>
+
+    <div class="voice-toggle">
+      <span>🗣️ 语音报拍 (一、二、三、四…)</span>
+      <label class="switch">
+        <input type="checkbox" id="voiceToggle" checked>
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="play-area">
+      <button class="play-btn" id="playBtn">▶ 开始</button>
+      <button class="reset-btn" id="resetBtn">↺</button>
+    </div>
+    <div class="footer-note">语音需真实点击触发 · 部署后正常发声</div>
+  </div>
+
+  <script>
+    (function() {
+      let audioCtx = null;
+      let isPlaying = false;
+      let currentBPM = 120;
+      let beatsPerMeasure = 3;
+      let currentBeat = 0;
+
+      let scheduleTimer = null;
+      let nextNoteTime = 0;
+      const lookahead = 25;
+      const scheduleAheadTime = 0.1;
+
+      let voiceEnabled = true;
+      let cachedVoices = [];
+
+      const bpmInput = document.getElementById('bpmInput');
+      const bpmSlider = document.getElementById('bpmSlider');
+      const bpmSliderValue = document.getElementById('bpmSliderValue');
+      const beatIndicator = document.getElementById('beatIndicator');
+      const playBtn = document.getElementById('playBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const beatButtons = document.querySelectorAll('.beat-btn');
+      const voiceToggle = document.getElementById('voiceToggle');
+
+      let beatDots = [];
+
+      // ========== 语音列表异步加载 ==========
+      function loadVoices() {
+        cachedVoices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+      }
+      if (window.speechSynthesis) {
+        loadVoices();
+        // 语音列表异步加载，监听变化
+        if (window.speechSynthesis.onvoiceschanged !== undefined) {
+          window.speechSynthesis.onvoiceschanged = loadVoices;
+        }
+        // 部分浏览器需要延迟再取一次
+        setTimeout(loadVoices, 300);
+      }
+
+      // ========== 工具 ==========
+      function secondsPerBeat(bpm) { return 60.0 / bpm; }
+
+      // ========== 语音报拍（只在用户点击回调内同步解锁）==========
+      // 关键：speechSynthesis.speak 必须在用户手势的同步调用栈内首次执行
+      // 我们在 playBtn 的 click 事件里直接调用一次 speak 来“解锁”音频通道
+      function speakText(text, pitch = 1.0) {
+        if (!voiceEnabled || !window.speechSynthesis) return;
+        window.speechSynthesis.cancel(); // 清除队列，防止堆积
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'zh-CN';
+        utterance.rate = 0.9;
+        utterance.pitch = pitch;
+        utterance.volume = 1.0;
+        // 从已加载的语音里选中文
+        const zhVoice = cachedVoices.find(v => v.lang && v.lang.startsWith('zh'));
+        if (zhVoice) utterance.voice = zhVoice;
+        window.speechSynthesis.speak(utterance);
+      }
+
+      // 调度语音（在节拍时刻触发，但此时已不是用户手势，不过首次已在点击时解锁）
+      function scheduleSpeak(beatIndex, when) {
+        if (!voiceEnabled) return;
+        const now = audioCtx ? audioCtx.currentTime : 0;
+        const delayMs = Math.max(0, (when - now) * 1000);
+        setTimeout(() => {
+          if (!voiceEnabled || !isPlaying) return;
+          const nums = ['一','二','三','四','五','六','七','八','九','十','十一','十二'];
+          const text = nums[beatIndex] || String(beatIndex + 1);
+          // 这里不再 cancel，因为节拍间隔短，取消会打断上一声；由队列自然排队
+          // 但为了不堆积，如果队列过长可以取消。节拍通常 <1s，问题不大
+          if (window.speechSynthesis.pending) {
+            // 如果还有没说完的，取消它以保节奏
+            window.speechSynthesis.cancel();
+          }
+          const utterance = new SpeechSynthesisUtterance(text);
+          utterance.lang = 'zh-CN';
+          utterance.rate = 0.9;
+          utterance.pitch = beatIndex === 0 ? 1.2 : 1.0;
+          utterance.volume = 1.0;
+          const zhVoice = cachedVoices.find(v => v.lang && v.lang.startsWith('zh'));
+          if (zhVoice) utterance.voice = zhVoice;
+          window.speechSynthesis.speak(utterance);
+        }, delayMs);
+      }
+
+      // ========== 点击音效 ==========
+      function playClick(beatIndex, time) {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        const accent = beatIndex === 0;
+        osc.frequency.value = accent ? 1500 : 1000;
+        osc.type = 'sine';
+        const vol = accent ? 1.0 : 0.7;
+        gain.gain.setValueAtTime(0, time);
+        gain.gain.linearRampToValueAtTime(vol, time + 0.001);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + 0.04);
+        osc.start(time); osc.stop(time + 0.05);
+      }
+
+      // ========== 指示灯 ==========
+      function rebuildIndicators() {
+        beatIndicator.innerHTML = '';
+        beatDots = [];
+        for (let i = 0; i < beatsPerMeasure; i++) {
+          const d = document.createElement('div');
+          d.className = 'beat-dot' + (i === 0 ? ' accent' : '');
+          beatIndicator.appendChild(d);
+          beatDots.push(d);
+        }
+        if (isPlaying) highlight(currentBeat); else clearHighlight();
+      }
+      function highlight(i) {
+        beatDots.forEach(d => d.classList.remove('active'));
+        if (beatDots[i]) beatDots[i].classList.add('active');
+      }
+      function clearHighlight() { beatDots.forEach(d => d.classList.remove('active')); }
+
+      // ========== 调度 ==========
+      function scheduleNote(idx, time) {
+        playClick(idx, time);
+        const now = audioCtx.currentTime;
+        setTimeout(() => { if (isPlaying) highlight(idx); }, Math.max(0, (time - now) * 1000));
+        scheduleSpeak(idx, time);
+      }
+
+      function scheduler() {
+        if (!audioCtx) return;
+        while (nextNoteTime < audioCtx.currentTime + scheduleAheadTime) {
+          scheduleNote(currentBeat, nextNoteTime);
+          nextNoteTime += secondsPerBeat(currentBPM);
+          currentBeat = (currentBeat + 1) % beatsPerMeasure;
+        }
+        if (isPlaying) scheduleTimer = setTimeout(scheduler, lookahead);
+      }
+
+      // ========== 启动（关键：在 click 回调内同步解锁语音）==========
+      function startMetronome() {
+        if (isPlaying) return;
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        // 必须在用户手势的同步调用栈内调用 speak，否则浏览器可能静音
+        if (voiceEnabled && window.speechSynthesis) {
+          // 发一个极短、极低音量的 utterance 来“解锁”语音通道
+          const unlock = new SpeechSynthesisUtterance(' ');
+          unlock.volume = 0.01;
+          unlock.rate = 2;
+          window.speechSynthesis.speak(unlock);
+        }
+
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().then(doStart).catch(doStart);
+        } else {
+          doStart();
+        }
+
+        function doStart() {
+          isPlaying = true;
+          playBtn.textContent = '⏸ 暂停';
+          playBtn.classList.add('playing');
+          currentBeat = 0;
+          nextNoteTime = audioCtx.currentTime + 0.05;
+          highlight(0);
+          if (scheduleTimer) clearTimeout(scheduleTimer);
+          scheduler();
+        }
+      }
+
+      function stopMetronome() {
+        if (!isPlaying) return;
+        isPlaying = false;
+        playBtn.textContent = '▶ 开始';
+        playBtn.classList.remove('playing');
+        if (scheduleTimer) { clearTimeout(scheduleTimer); scheduleTimer = null; }
+        clearHighlight();
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+      }
+
+      function resetMetronome() {
+        if (isPlaying) stopMetronome();
+        currentBeat = 0;
+        clearHighlight();
+        if (audioCtx) nextNoteTime = audioCtx.currentTime;
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+      }
+
+      // ========== BPM 同步 ==========
+      function setBPM(val) {
+        val = Math.min(240, Math.max(30, parseInt(val, 10) || 120));
+        currentBPM = val;
+        bpmInput.value = val;
+        bpmSlider.value = val;
+        bpmSliderValue.textContent = val;
+        if (isPlaying) {
+          if (scheduleTimer) { clearTimeout(scheduleTimer); scheduleTimer = null; }
+          if (audioCtx) nextNoteTime = audioCtx.currentTime + 0.05;
+          scheduler();
+        }
+      }
+
+      // ========== 拍号 ==========
+      function setBeats(n) {
+        beatsPerMeasure = n;
+        beatButtons.forEach(b => b.classList.toggle('active', parseInt(b.dataset.beats, 10) === n));
+        rebuildIndicators();
+        if (isPlaying) {
+          currentBeat = 0;
+          if (scheduleTimer) { clearTimeout(scheduleTimer); scheduleTimer = null; }
+          if (audioCtx) nextNoteTime = audioCtx.currentTime + 0.05;
+          clearHighlight(); highlight(0);
+          scheduler();
+        } else clearHighlight();
+      }
+
+      // ========== 初始化 ==========
+      function init() {
+        beatsPerMeasure = 3;
+        rebuildIndicators();
+        setBPM(120);
+
+        bpmInput.addEventListener('change', () => setBPM(bpmInput.value));
+        bpmInput.addEventListener('input', () => {
+          // 输入过程中只更新显示，不立即重置调度
+          const v = parseInt(bpmInput.value, 10);
+          if (!isNaN(v) && v >= 30 && v <= 240) {
+            bpmSlider.value = v;
+            bpmSliderValue.textContent = v;
+          }
+        });
+        bpmInput.addEventListener('blur', () => setBPM(bpmInput.value));
+
+        bpmSlider.addEventListener('input', e => setBPM(e.target.value));
+
+        beatButtons.forEach(btn => {
+          btn.addEventListener('click', () => setBeats(parseInt(btn.dataset.beats, 10)));
+        });
+
+        playBtn.addEventListener('click', () => {
+          if (isPlaying) stopMetronome(); else startMetronome();
+        });
+        resetBtn.addEventListener('click', resetMetronome);
+
+        voiceToggle.addEventListener('change', e => {
+          voiceEnabled = e.target.checked;
+          if (!voiceEnabled && window.speechSynthesis) window.speechSynthesis.cancel();
+        });
+        voiceEnabled = voiceToggle.checked;
+      }
+
+      window.addEventListener('load', init);
+      window.addEventListener('beforeunload', () => {
+        if (scheduleTimer) clearTimeout(scheduleTimer);
+        if (audioCtx) audioCtx.close();
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+      });
+    })();
+  </script>
+</body>
+</html>
